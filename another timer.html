@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>マルチタイマー（1/3/5/8/15/30/60分）</title>
+  <style>
+    :root{
+      --bg:#0f1115; --card:#171a22; --text:#e9ecf1; --muted:#a9b1c3;
+      --btn:#2a3142; --btn2:#35405a; --accent:#7aa2f7; --danger:#ff6b6b;
+      --ok:#2dd4bf; --border: rgba(255,255,255,.10);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+      background: radial-gradient(1200px 700px at 30% 0%, rgba(122,162,247,.25), transparent 60%),
+                  radial-gradient(900px 600px at 80% 20%, rgba(45,212,191,.18), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding: 18px 16px 10px;
+      max-width: 1100px; margin: 0 auto;
+      display:flex; gap:12px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap;
+    }
+    h1{font-size:18px; margin:0; letter-spacing:.02em}
+    .sub{margin:6px 0 0; color:var(--muted); font-size:12px}
+    main{max-width:1100px; margin:0 auto; padding: 12px 16px 22px;}
+    .bar{
+      display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(6px);
+    }
+    button{
+      border: 1px solid var(--border);
+      background: var(--btn);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: transform .03s ease, background .15s ease;
+      user-select:none;
+    }
+    button:hover{ background: var(--btn2); }
+    button:active{ transform: translateY(1px); }
+    button.primary{ background: rgba(122,162,247,.20); border-color: rgba(122,162,247,.35); }
+    button.danger{ background: rgba(255,107,107,.16); border-color: rgba(255,107,107,.35); }
+    button.ghost{ background: transparent; }
+    .sp{ flex: 1 1 auto; }
+    .hint{ color: var(--muted); font-size: 12px; }
+    .grid{
+      display:grid;
+      grid-template-columns: repeat( auto-fit, minmax(240px, 1fr) );
+      gap: 12px;
+    }
+    .card{
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      backdrop-filter: blur(6px);
+      display:flex; flex-direction:column; gap: 10px;
+      min-height: 165px;
+    }
+    .top{
+      display:flex; align-items:center; justify-content:space-between; gap: 10px;
+    }
+    .name{
+      font-weight: 800;
+      letter-spacing:.02em;
+      display:flex; gap:10px; align-items:baseline; flex-wrap:wrap;
+    }
+    .pill{
+      font-size: 11px; padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: rgba(0,0,0,.12);
+    }
+    .time{
+      font-variant-numeric: tabular-nums;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: .02em;
+      line-height: 1.05;
+    }
+    .progress{
+      height: 10px;
+      background: rgba(0,0,0,.22);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow:hidden;
+    }
+    .progress > div{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(122,162,247,.95), rgba(45,212,191,.95));
+    }
+    .row{
+      display:flex; gap:10px; flex-wrap:wrap;
+    }
+    .row button{ flex: 1 1 auto; }
+    .state{
+      font-size: 12px; color: var(--muted);
+      display:flex; gap:8px; align-items:center; justify-content:space-between;
+    }
+    .state strong{ color: var(--text); }
+    .done{
+      outline: 2px solid rgba(45,212,191,.40);
+      border-color: rgba(45,212,191,.35);
+      background: rgba(45,212,191,.06);
+    }
+    .running .pill{ color: rgba(45,212,191,.95); border-color: rgba(45,212,191,.35); }
+    .paused .pill{ color: rgba(122,162,247,.95); border-color: rgba(122,162,247,.35); }
+    .finished .pill{ color: rgba(255,107,107,.95); border-color: rgba(255,107,107,.35); }
+    footer{
+      max-width:1100px; margin: 0 auto; padding: 6px 16px 18px;
+      color: var(--muted); font-size: 12px;
+    }
+    kbd{
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.04);
+      border-radius: 8px;
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>マルチタイマー（同時スタート / 個別スタート）</h1>
+      <div class="sub">1分・3分・5分・8分・15分・30分・1時間</div>
+    </div>
+    <div class="hint">ショートカット: <kbd>A</kbd>=全開始 / <kbd>P</kbd>=全一時停止 / <kbd>R</kbd>=全リセット</div>
+  </header>
+
+  <main>
+    <div class="bar">
+      <button class="primary" id="startAll">▶ 全部スタート</button>
+      <button id="pauseAll">⏸ 全部 一時停止/再開</button>
+      <button class="danger" id="resetAll">↺ 全部リセット</button>
+      <span class="sp"></span>
+      <button class="ghost" id="toggleSound">🔔 通知音: ON</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer>
+    ご主人向けメモ：終了時はカードが強調表示され、通知音（ON時）が鳴るっす。
+  </footer>
+
+<script>
+(() => {
+  const presets = [
+    { id: "t1",  label: "1分",   ms: 1  * 60_000 },
+    { id: "t3",  label: "3分",   ms: 3  * 60_000 },
+    { id: "t5",  label: "5分",   ms: 5  * 60_000 },
+    { id: "t8",  label: "8分",   ms: 8  * 60_000 },
+    { id: "t15", label: "15分",  ms: 15 * 60_000 },
+    { id: "t30", label: "30分",  ms: 30 * 60_000 },
+    { id: "t60", label: "1時間", ms: 60 * 60_000 },
+  ];
+
+  /** @type {Record<string, {
+   *  id:string,label:string,durationMs:number,
+   *  running:boolean, finished:boolean,
+   *  remainingMs:number, endAt:number|null, lastTick:number,
+   *  hasAlerted:boolean
+   * }>} */
+  const timers = {};
+
+  const $ = (id) => document.getElementById(id);
+  const grid = $("grid");
+
+  // ---- Sound (simple beep) ----
+  let soundOn = true;
+  function beep() {
+    if (!soundOn) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = 880;
+      g.gain.value = 0.0001;
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start();
+      const now = ctx.currentTime;
+      g.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+      o.stop(now + 0.26);
+      setTimeout(() => ctx.close?.(), 400);
+    } catch {}
+  }
+
+  function fmt(ms) {
+    ms = Math.max(0, Math.floor(ms));
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  }
+
+  function statusText(t) {
+    if (t.finished) return "終了";
+    if (t.running) return "稼働中";
+    return "停止中";
+  }
+
+  function buildCard(p) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.id = `card_${p.id}`;
+    card.innerHTML = `
+      <div class="top">
+        <div class="name">
+          <span>${p.label}</span>
+          <span class="pill" id="pill_${p.id}">停止中</span>
+        </div>
+        <div class="state">
+          <span>残り</span>
+          <strong id="remain_${p.id}">${fmt(p.ms)}</strong>
+        </div>
+      </div>
+
+      <div class="time" id="time_${p.id}">${fmt(p.ms)}</div>
+
+      <div class="progress" aria-label="progress">
+        <div id="bar_${p.id}"></div>
+      </div>
+
+      <div class="row">
+        <button class="primary" id="start_${p.id}">▶ 開始</button>
+        <button id="pause_${p.id}">⏸ 一時停止</button>
+        <button class="danger" id="reset_${p.id}">↺ リセット</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+
+  function ensureTimer(p) {
+    timers[p.id] = {
+      id: p.id,
+      label: p.label,
+      durationMs: p.ms,
+      running: false,
+      finished: false,
+      remainingMs: p.ms,
+      endAt: null,
+      lastTick: performance.now(),
+      hasAlerted: false,
+    };
+  }
+
+  function setRunning(id, running) {
+    const t = timers[id];
+    if (t.finished) return;
+
+    if (running && !t.running) {
+      // start/resume
+      const now = Date.now();
+      t.endAt = now + t.remainingMs;
+      t.running = true;
+    } else if (!running && t.running) {
+      // pause
+      const now = Date.now();
+      t.remainingMs = Math.max(0, t.endAt - now);
+      t.endAt = null;
+      t.running = false;
+    }
+    renderOne(id);
+  }
+
+  function resetOne(id) {
+    const t = timers[id];
+    t.running = false;
+    t.finished = false;
+    t.remainingMs = t.durationMs;
+    t.endAt = null;
+    t.hasAlerted = false;
+    renderOne(id);
+  }
+
+  function tick() {
+    const nowMs = Date.now();
+    for (const id in timers) {
+      const t = timers[id];
+      if (!t.running || t.finished) continue;
+
+      const left = t.endAt - nowMs;
+      t.remainingMs = Math.max(0, left);
+
+      if (t.remainingMs <= 0) {
+        t.running = false;
+        t.finished = true;
+        t.endAt = null;
+
+        if (!t.hasAlerted) {
+          t.hasAlerted = true;
+          beep();
+        }
+      }
+    }
+    renderAll();
+    requestAnimationFrame(tick);
+  }
+
+  function renderOne(id) {
+    const t = timers[id];
+    const card = $(`card_${id}`);
+    const pill = $(`pill_${id}`);
+    const time = $(`time_${id}`);
+    const remain = $(`remain_${id}`);
+    const bar = $(`bar_${id}`);
+
+    const left = t.remainingMs;
+    time.textContent = fmt(left);
+    remain.textContent = fmt(left);
+
+    const ratio = 1 - (left / t.durationMs);
+    const pct = Math.min(100, Math.max(0, ratio * 100));
+    bar.style.width = `${pct}%`;
+
+    pill.textContent = statusText(t);
+
+    card.classList.toggle("running", t.running && !t.finished);
+    card.classList.toggle("paused", !t.running && !t.finished && t.remainingMs !== t.durationMs);
+    card.classList.toggle("finished", t.finished);
+    card.classList.toggle("done", t.finished);
+
+    // button labels
+    const startBtn = $(`start_${id}`);
+    const pauseBtn = $(`pause_${id}`);
+
+    startBtn.textContent = t.running ? "▶ 再開始" : (t.remainingMs === t.durationMs ? "▶ 開始" : "▶ 再開");
+    pauseBtn.textContent = t.running ? "⏸ 一時停止" : "⏵ 再開";
+  }
+
+  function renderAll() {
+    for (const id in timers) renderOne(id);
+  }
+
+  function wireCard(p) {
+    $(`start_${p.id}`).addEventListener("click", () => setRunning(p.id, true));
+    $(`pause_${p.id}`).addEventListener("click", () => {
+      const t = timers[p.id];
+      setRunning(p.id, !t.running);
+    });
+    $(`reset_${p.id}`).addEventListener("click", () => resetOne(p.id));
+  }
+
+  // ---- init ----
+  presets.forEach(p => {
+    ensureTimer(p);
+    buildCard(p);
+    wireCard(p);
+  });
+  renderAll();
+  requestAnimationFrame(tick);
+
+  // ---- global controls ----
+  $("startAll").addEventListener("click", () => {
+    for (const id in timers) {
+      const t = timers[id];
+      if (!t.finished) setRunning(id, true);
+    }
+  });
+
+  $("pauseAll").addEventListener("click", () => {
+    // toggle: if any running => pause all, else resume all (except finished)
+    const anyRunning = Object.values(timers).some(t => t.running && !t.finished);
+    if (anyRunning) {
+      for (const id in timers) setRunning(id, false);
+    } else {
+      for (const id in timers) {
+        const t = timers[id];
+        if (!t.finished && t.remainingMs > 0 && t.remainingMs < t.durationMs) setRunning(id, true);
+      }
+    }
+  });
+
+  $("resetAll").addEventListener("click", () => {
+    for (const id in timers) resetOne(id);
+  });
+
+  function updateSoundButton() {
+    $("toggleSound").textContent = `🔔 通知音: ${soundOn ? "ON" : "OFF"}`;
+  }
+  $("toggleSound").addEventListener("click", () => {
+    soundOn = !soundOn;
+    updateSoundButton();
+    if (soundOn) beep(); // ONにした瞬間、動作確認用に軽く鳴らす
+  });
+  updateSoundButton();
+
+  // ---- shortcuts ----
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    const k = e.key.toLowerCase();
+    if (k === "a") $("startAll").click();
+    if (k === "p") $("pauseAll").click();
+    if (k === "r") $("resetAll").click();
+  });
+})();
+</script>
+</body>
+</html>
